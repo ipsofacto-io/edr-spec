@@ -2,6 +2,18 @@
 
 Notable changes to the specification text, the JSON Schema, the conformance corpus, and the validator script. Changes to CI workflows, dependency pins, and repository metadata are not listed. Versions follow section 6 of the specification. Newest first.
 
+## 1.2.0 - 2026-12-07
+
+Additive minor release. Every 0.1.0, 0.2.0, 1.0.0, and 1.1.0 file is valid at 1.2.0 with no edit and with the same meaning, and the earlier schema files are unchanged.
+
+### Added
+
+- `spec/edr-v1.2.md`, the normative text for version 1.2.0.
+- `schema/edr-v1.2.schema.json`, with `$id` `https://ipsoplatform.io/schema/edr/v1.2.json`.
+- Premise probe `kind: prompt`, which names a document of prose. It takes `url` and no `pointer`, `equals`, or `semver`. A consumer that evaluates it records a premise that does not hold only with a verbatim quote, and a consumer that does not reports the premise as skipped.
+- `examples/v1.2/` and `conformance/invalid/v1.2/`.
+- `tools/validate_examples.py` validates the corpus against `schema/edr-v1.2.schema.json` and pins the bytes of the published 1.x schema files.
+
 ## 1.1.0 - 2026-11-24
 
 Additive minor release. Every 0.1.0, 0.2.0, and 1.0.0 file is valid at 1.1.0 with no edit and with the same meaning, and `schema/edr-v1.0.schema.json` is unchanged.

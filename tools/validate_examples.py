@@ -1,15 +1,17 @@
 """Validate EDR examples against the JSON Schema and the body rules.
 
 YAML dates become ISO strings before validation. The draft 0.1, draft 0.2, 1.0,
-and 1.1 schemas are checked against the draft 2020-12 metaschema. The 0.1 corpus
-must pass every version. Premises fixtures must pass 0.2, 1.0, and 1.1 and fail
-0.1. Minor 1.1 fixtures must pass 1.1 and fail 1.0. The 1.0 schema must equal
-the 0.2 schema except for $id and title, because 1.0 freezes the accepted set of
-draft 0.2.
+1.1, and 1.2 schemas are checked against the draft 2020-12 metaschema. The 0.1
+corpus must pass every version. Premises fixtures must pass 0.2 and later and
+fail 0.1. Minor 1.1 fixtures must pass 1.1 and 1.2 and fail 1.0. Minor 1.2
+fixtures must pass 1.2 and fail 1.1. The 1.0 schema must equal the 0.2 schema
+except for $id and title, because 1.0 freezes the accepted set of draft 0.2. A
+published schema of 1.0 or later never changes, so its bytes are pinned.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from datetime import date, datetime
@@ -24,18 +26,30 @@ SCHEMA_V01 = ROOT / "schema" / "edr-v0.1.schema.json"
 SCHEMA_V02 = ROOT / "schema" / "edr-v0.2.schema.json"
 SCHEMA_V10 = ROOT / "schema" / "edr-v1.0.schema.json"
 SCHEMA_V11 = ROOT / "schema" / "edr-v1.1.schema.json"
+SCHEMA_V12 = ROOT / "schema" / "edr-v1.2.schema.json"
 SCHEMA_V10_ID = "https://ipsoplatform.io/schema/edr/v1.json"
 SCHEMA_V10_TITLE = "EDR 1.0 frontmatter"
 SCHEMA_V11_ID = "https://ipsoplatform.io/schema/edr/v1.1.json"
 SCHEMA_V11_TITLE = "EDR 1.1 frontmatter"
+SCHEMA_V12_ID = "https://ipsoplatform.io/schema/edr/v1.2.json"
+SCHEMA_V12_TITLE = "EDR 1.2 frontmatter"
+# The bytes of each published schema. A new minor adds a file and a line here.
+PUBLISHED_SHA256 = {
+    SCHEMA_V10: "d14bff6df550d503738995c3f98d2eb5f474e3322138c2c6e74f78146d65f41e",
+    SCHEMA_V11: "6d2e938e3b4241c13e3f8805f1f1aaf77bb13184b7400b47b566928f91899ecf",
+    SCHEMA_V12: "a27669f83f799a6156cd259536fb0c5cba333702365ba2442443a9f0e6584096",
+}
 EXAMPLES = ROOT / "examples"
 INVALID = ROOT / "conformance" / "invalid"
 V02_EXAMPLES = EXAMPLES / "v0.2"
 V02_INVALID = INVALID / "v0.2"
 V11_EXAMPLES = EXAMPLES / "v1.1"
 V11_INVALID = INVALID / "v1.1"
+V12_EXAMPLES = EXAMPLES / "v1.2"
+V12_INVALID = INVALID / "v1.2"
 V02_EXAMPLE_NAMES = frozenset({"premise-equals.md", "premise-semver.md", "snyk-open-finding.md"})
 V11_EXAMPLE_NAMES = frozenset({"llm-verified-check.md", "check-max-age-days.md"})
+V12_EXAMPLE_NAMES = frozenset({"premise-prompt.md"})
 V02_INVALID_NAMES = frozenset(
     {
         "two-comparisons.md",
@@ -61,6 +75,15 @@ V11_INVALID_NAMES = frozenset(
         "max-age-zero.md",
         "max-age-366.md",
         "verified-only-llm-advisory.md",
+    }
+)
+V12_INVALID_NAMES = frozenset(
+    {
+        "prompt-with-pointer.md",
+        "prompt-with-equals.md",
+        "prompt-with-semver.md",
+        "kind-unknown.md",
+        "kind-json.md",
     }
 )
 
@@ -336,6 +359,15 @@ def frozen_schema_errors() -> list[str]:
     return errors
 
 
+def published_schema_errors() -> list[str]:
+    errors: list[str] = []
+    for path, want in PUBLISHED_SHA256.items():
+        got = hashlib.sha256(path.read_bytes()).hexdigest()
+        if got != want:
+            errors.append(f"{path}: a published schema never changes (sha256 {got})")
+    return errors
+
+
 def check_valid(validator: Draft202012Validator, paths: list[Path]) -> list[str]:
     errors: list[str] = []
     for path in paths:
@@ -386,11 +418,14 @@ def main() -> int:
     errors.extend(load_errors)
     validator_v11, load_errors = load_validator(SCHEMA_V11)
     errors.extend(load_errors)
+    validator_v12, load_errors = load_validator(SCHEMA_V12)
+    errors.extend(load_errors)
     if (
         validator_v01 is None
         or validator_v02 is None
         or validator_v10 is None
         or validator_v11 is None
+        or validator_v12 is None
     ):
         for message in errors:
             fail(message)
@@ -401,6 +436,11 @@ def main() -> int:
         errors.append(f"{SCHEMA_V11}: $id must be {SCHEMA_V11_ID}")
     if v11_raw.get("title") != SCHEMA_V11_TITLE:
         errors.append(f"{SCHEMA_V11}: title must be {SCHEMA_V11_TITLE!r}")
+    v12_raw = json.loads(SCHEMA_V12.read_text(encoding="utf-8"))
+    if v12_raw.get("$id") != SCHEMA_V12_ID:
+        errors.append(f"{SCHEMA_V12}: $id must be {SCHEMA_V12_ID}")
+    if v12_raw.get("title") != SCHEMA_V12_TITLE:
+        errors.append(f"{SCHEMA_V12}: title must be {SCHEMA_V12_TITLE!r}")
 
     examples = sorted(EXAMPLES.glob("*.md"))
     if len(examples) != 21:
@@ -410,6 +450,7 @@ def main() -> int:
         errors.extend(check_valid(validator_v02, examples))
         errors.extend(check_valid(validator_v10, examples))
         errors.extend(check_valid(validator_v11, examples))
+        errors.extend(check_valid(validator_v12, examples))
 
     shared_invalid = sorted(INVALID.glob("*.md"))
     if not shared_invalid:
@@ -419,6 +460,7 @@ def main() -> int:
         errors.extend(check_invalid(validator_v02, INVALID))
         errors.extend(check_invalid(validator_v10, INVALID))
         errors.extend(check_invalid(validator_v11, INVALID))
+        errors.extend(check_invalid(validator_v12, INVALID))
 
     v02_examples, name_errors = named_markdown(V02_EXAMPLES, V02_EXAMPLE_NAMES)
     errors.extend(name_errors)
@@ -426,6 +468,7 @@ def main() -> int:
         errors.extend(check_valid(validator_v02, v02_examples))
         errors.extend(check_valid(validator_v10, v02_examples))
         errors.extend(check_valid(validator_v11, v02_examples))
+        errors.extend(check_valid(validator_v12, v02_examples))
         for path in v02_examples:
             found = document_errors(path, validator_v01)
             document, _ = split_frontmatter(path.read_text(encoding="utf-8"), path)
@@ -450,11 +493,13 @@ def main() -> int:
         errors.extend(check_invalid(validator_v02, V02_INVALID))
         errors.extend(check_invalid(validator_v10, V02_INVALID))
         errors.extend(check_invalid(validator_v11, V02_INVALID))
+        errors.extend(check_invalid(validator_v12, V02_INVALID))
 
     v11_examples, name_errors = named_markdown(V11_EXAMPLES, V11_EXAMPLE_NAMES)
     errors.extend(name_errors)
     if v11_examples:
         errors.extend(check_valid(validator_v11, v11_examples))
+        errors.extend(check_valid(validator_v12, v11_examples))
         for path in v11_examples:
             found_v10 = document_errors(path, validator_v10)
             if not found_v10:
@@ -464,8 +509,23 @@ def main() -> int:
     errors.extend(name_errors)
     if v11_invalid:
         errors.extend(check_invalid(validator_v11, V11_INVALID))
+        errors.extend(check_invalid(validator_v12, V11_INVALID))
+
+    v12_examples, name_errors = named_markdown(V12_EXAMPLES, V12_EXAMPLE_NAMES)
+    errors.extend(name_errors)
+    if v12_examples:
+        errors.extend(check_valid(validator_v12, v12_examples))
+        for path in v12_examples:
+            if not document_errors(path, validator_v11):
+                errors.append(f"{path}: expected 1.1 schema to reject v1.2 feature")
+
+    v12_invalid, name_errors = named_markdown(V12_INVALID, V12_INVALID_NAMES)
+    errors.extend(name_errors)
+    if v12_invalid:
+        errors.extend(check_invalid(validator_v12, V12_INVALID))
 
     errors.extend(frozen_schema_errors())
+    errors.extend(published_schema_errors())
 
     if errors:
         for message in errors:
@@ -473,12 +533,11 @@ def main() -> int:
         return 1
     print(
         f"validated {len(examples)} examples and {len(shared_invalid)} invalid fixtures "
-        f"against {SCHEMA_V01.name}, {SCHEMA_V02.name}, {SCHEMA_V10.name}, and {SCHEMA_V11.name}; "
-        f"validated {len(v02_examples)} v0.2 examples and {len(v02_invalid)} v0.2 invalid fixtures "
-        f"against {SCHEMA_V02.name}, {SCHEMA_V10.name}, and {SCHEMA_V11.name}; "
-        f"validated {len(v11_examples)} v1.1 examples and {len(v11_invalid)} v1.1 invalid fixtures "
-        f"against {SCHEMA_V11.name}; {SCHEMA_V10.name} equals {SCHEMA_V02.name} "
-        "except $id and title"
+        f"against every schema; {len(v02_examples)} v0.2 and {len(v02_invalid)} v0.2 invalid, "
+        f"{len(v11_examples)} v1.1 and {len(v11_invalid)} v1.1 invalid, "
+        f"{len(v12_examples)} v1.2 and {len(v12_invalid)} v1.2 invalid; "
+        f"{SCHEMA_V10.name} equals {SCHEMA_V02.name} except $id and title, "
+        "and the published schemas are unchanged"
     )
     return 0
 
