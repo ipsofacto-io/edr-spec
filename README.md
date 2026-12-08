@@ -48,7 +48,7 @@ python -m pip install --disable-pip-version-check PyYAML==6.0.3 jsonschema==4.26
 python3 tools/validate_examples.py
 ```
 
-To call a validator EDR conformant, follow the [conformance claim rule](https://github.com/ipsofacto-io/.github/blob/main/TRADEMARKS.md#the-edr-conformance-claim): name a stable version, and pass the suite with the files at that version's git tag, such as `v1.2.0`.
+To call a validator EDR conformant, follow the [conformance claim rule](https://github.com/ipsofacto-io/.github/blob/main/TRADEMARKS.md#the-edr-conformance-claim): name a stable version, pass the suite with the files at that version's git tag, such as `v1.2.0`, and publish how you ran it.
 
 ## Versioning rules
 
