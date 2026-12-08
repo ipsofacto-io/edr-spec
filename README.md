@@ -48,6 +48,8 @@ python -m pip install --disable-pip-version-check PyYAML==6.0.3 jsonschema==4.26
 python3 tools/validate_examples.py
 ```
 
+To call a validator EDR conformant, follow the [conformance claim rule](https://github.com/ipsofacto-io/.github/blob/main/TRADEMARKS.md#the-edr-conformance-claim): name a stable version, pass the suite with the files at that version's git tag, such as `v1.2.0`, and publish how you ran it.
+
 ## Versioning rules
 
 The EDR format follows Semantic Versioning (full rules in Section 6 of [spec/edr-v1.2.md](spec/edr-v1.2.md), [spec/edr-v1.1.md](spec/edr-v1.1.md), and [spec/edr-v1.0.md](spec/edr-v1.0.md)):
@@ -67,6 +69,10 @@ Prose and schemas are dual-licensed so the specification can be freely republish
 | JSON Schemas and conformance corpus | Apache-2.0 | [LICENSE-APACHE](LICENSE-APACHE) |
 
 See [LICENSE](LICENSE) for the full split. Copyright 2026 Luca Bertelli.
+
+## Trademarks
+
+The ipso name and logo are not licensed under this repository's license. The [trademark and conformance policy](https://github.com/ipsofacto-io/.github/blob/main/TRADEMARKS.md) says how to use them and when software may be called EDR conformant.
 
 ## Contributing
 
